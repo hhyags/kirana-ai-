@@ -98,6 +98,7 @@ export default function App() {
     if (products.length > 0 && notifications.length >= 0) {
       const todayStr = "2026-06-01";
       const todayNum = new Date(todayStr).getTime();
+      const realTodayStr = new Date().toISOString().slice(0, 10);
       
       const scanExpiry = async () => {
         // Find existing unread active low_stock or expiry alerts
@@ -105,26 +106,23 @@ export default function App() {
           n => !n.isRead && (n.type === "expiry" || n.type === "low_stock")
         ).length;
         
-        if (currentActiveAlertsCount >= 2) return;
+        // Give only one alert across the app (max 1 active alert)
+        if (currentActiveAlertsCount >= 1) return;
 
-        let createdCount = 0;
         for (const p of products) {
-          if (currentActiveAlertsCount + createdCount >= 2) {
-            break;
-          }
           if (!p.expiryDate) continue;
           const expNum = new Date(p.expiryDate).getTime();
           const diffDays = Math.ceil((expNum - todayNum) / (1000 * 60 * 60 * 24));
           
           if (diffDays >= 0 && diffDays <= 30) {
-            // Ensure no duplicate warnings are triggered today
-            const alreadyCreatedToday = notifications.some(n => 
-              n.type === "expiry" && 
+            // Ensure no duplicate warnings are triggered (skip if unread exists, or if created today)
+            const alreadyCreated = notifications.some(n => 
               n.productId === p.id && 
-              n.timestamp.startsWith(todayStr)
+              n.type === "expiry" &&
+              (!n.isRead || n.timestamp.startsWith(realTodayStr))
             );
 
-            if (!alreadyCreatedToday) {
+            if (!alreadyCreated) {
               const severity = diffDays <= 7 ? "critical" : "warning";
               const message = `Expiry Alert: Perishable stock item ${p.productName} is expiring in ${diffDays} days (${p.expiryDate}). Organize clearance discounts.`;
               try {
@@ -136,7 +134,7 @@ export default function App() {
                   timestamp: new Date().toISOString(),
                   severity
                 });
-                createdCount++;
+                break; // Break so we only ever spawn at most one alert in this scan iteration
               } catch (e) {
                 console.error("Proactive alert generation failed:", e);
               }
@@ -147,6 +145,29 @@ export default function App() {
       scanExpiry();
     }
   }, [products, notifications]);
+
+  // Auto-cleanup existing spammed unread notifications to keep database state clean
+  useEffect(() => {
+    if (isAuthenticated && notifications.length > 0) {
+      const cleanupSpam = async () => {
+        const unreads = notifications.filter(n => !n.isRead && (n.type === "expiry" || n.type === "low_stock"));
+        if (unreads.length > 1) {
+          // Keep only the newest unread notification overall, delete the rest to enforce max 1 rule
+          const newest = unreads[0]; // notifications is ordered by timestamp desc
+          for (const n of unreads) {
+            if (n.id !== newest.id) {
+              try {
+                await deleteDoc(doc(db, "notifications", n.id));
+              } catch (e) {
+                console.error("Cleanup of spammed notification failed:", e);
+              }
+            }
+          }
+        }
+      };
+      cleanupSpam();
+    }
+  }, [isAuthenticated, notifications.length]);
 
   // Operational Database Callbacks
   const handleAddProduct = async (prod: Omit<Product, "id" | "createdAt" | "updatedAt">) => {
@@ -217,7 +238,14 @@ export default function App() {
           n => !n.isRead && (n.type === "expiry" || n.type === "low_stock")
         ).length;
 
-        if (currentLevel <= pData.minStockLevel && currentActiveAlertsCount < 2) {
+        const realTodayStr = new Date().toISOString().slice(0, 10);
+        const alreadyCreated = notifications.some(n => 
+          n.productId === tx.productId && 
+          n.type === "low_stock" && 
+          (!n.isRead || n.timestamp.startsWith(realTodayStr))
+        );
+
+        if (currentLevel <= pData.minStockLevel && !alreadyCreated && currentActiveAlertsCount < 1) {
           const warningSeverity = currentLevel === 0 ? "critical" : "warning";
           const messageStr = `Inventory Alert: Stock item ${pData.productName} is critically low (Quantity: ${currentLevel}, Min threshold: ${pData.minStockLevel}). Reorder soon.`;
           await addDoc(collection(db, "notifications"), {
