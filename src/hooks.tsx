@@ -373,23 +373,24 @@ export function useGemini(storeSettings?: StoreSettings | null) {
     setAnalyzing(true);
     setError(null);
     try {
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (storeSettings?.openRouterApiKey) {
-        headers["x-openrouter-api-key"] = storeSettings.openRouterApiKey;
-      }
-      if (storeSettings?.nvidiaApiKey) {
-        headers["x-nvidia-api-key"] = storeSettings.nvidiaApiKey;
-      }
-
       const response = await fetch(`/api/insights/${cardType}`, {
         method: "POST",
-        headers,
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "AI service temporarily unavailable. Please try again.");
+        const contentType = response.headers.get("content-type");
+        if (contentType && contentType.includes("application/json")) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || "AI service temporarily unavailable. Please try again.");
+        } else {
+          const text = await response.text();
+          if (text.includes("GEMINI_API_KEY") || response.status === 500) {
+            throw new Error("GEMINI_API_KEY is missing. Please add your GEMINI_API_KEY in the Environment Variables section in the AI Studio Settings menu (click top-left gear icon).");
+          }
+          throw new Error(`Server returned error status ${response.status}. Please check your environment variables.`);
+        }
       }
 
       const data = await response.json();

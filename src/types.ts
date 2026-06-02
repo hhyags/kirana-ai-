@@ -71,6 +71,4 @@ export interface StoreSettings {
   storeName: string;
   address: string;
   gstNumber: string;
-  nvidiaApiKey?: string;
-  openRouterApiKey?: string;
 }

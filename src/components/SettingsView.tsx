@@ -27,8 +27,6 @@ export function SettingsView({
   const [storeName, setStoreName] = useState(storeSettings?.storeName || "Uma Maheshwara Kiran & General Stores");
   const [address, setAddress] = useState(storeSettings?.address || "Old Town Market Junction, Vizag, AP");
   const [gst, setGst] = useState(storeSettings?.gstNumber || "37AAAAA1111A1Z0");
-  const [nvidiaApiKey, setNvidiaApiKey] = useState(storeSettings?.nvidiaApiKey || "");
-  const [openRouterApiKey, setOpenRouterApiKey] = useState(storeSettings?.openRouterApiKey || "");
   const [saving, setSaving] = useState(false);
 
   const canEditStore = role === "owner";
@@ -42,9 +40,7 @@ export function SettingsView({
       await onUpdateStoreSettings({
         storeName,
         address,
-        gstNumber: gst,
-        nvidiaApiKey: nvidiaApiKey,
-        openRouterApiKey: openRouterApiKey
+        gstNumber: gst
       });
       alert("Settings saved successfully.");
     } catch (err: any) {
