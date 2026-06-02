@@ -393,6 +393,15 @@ export function useGemini(storeSettings?: StoreSettings | null) {
         }
       }
 
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        const text = await response.text();
+        if (text.includes("Cookie check") || text.includes("<doctype html>") || text.includes("<!doctype html>") || text.includes("<html") || text.includes("<head")) {
+          throw new Error("Your browser's privacy settings are blocking AI Studio session cookies inside the preview iframe. To fix this, please click 'Open in a new tab' (the top-right button of the preview panel next to the gear icon) to run Kirana AI in its own window.");
+        }
+        throw new Error("The server responded with an unexpected non-JSON response. Please try opening the app in a new tab.");
+      }
+
       const data = await response.json();
       return data;
     } catch (err: any) {
