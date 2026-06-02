@@ -426,7 +426,7 @@ export default function App() {
                 <div>
                   <span className="text-[9px] font-extrabold text-[#0F4C81] block uppercase tracking-widest font-mono">India B2B Retail</span>
                   <h1 className="text-sm font-bold text-[#0F4C81] font-display">
-                    {storeSettings?.storeName || "Sri Laxmi Kirana Stores"}
+                    {storeSettings?.storeName || "Uma Maheshwara Kiran & General Stores"}
                   </h1>
                 </div>
               </div>
@@ -510,7 +510,7 @@ export default function App() {
               </div>
 
               <div className="p-3 bg-gray-50 rounded-xl font-mono text-[9px] text-gray-400 text-center leading-relaxed">
-                Sri Laxmi Kirana (v1.0.0)<br />Secured sandbox.
+                Uma Maheshwara Kiran & General Stores (v1.0.0)<br />Secured sandbox.
               </div>
             </div>
             <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />

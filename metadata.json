@@ -1,5 +1,5 @@
 {
-  "name": "Kiran Store AI",
+  "name": "Uma Maheshwara Kiran & General Stores",
   "description": "An AI-powered stock, inventory, and supplier management system for Indian Kiran retail grocery stores, integrated with real-time analytics and predictive intelligence.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

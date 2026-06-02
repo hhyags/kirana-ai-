@@ -3,11 +3,9 @@ import {
   Settings, 
   Store, 
   User, 
-  Key, 
   CreditCard, 
   Check, 
   UserCheck, 
-  Building, 
   Lock 
 } from "lucide-react";
 import { UserProfile, StoreSettings } from "../types";
@@ -26,7 +24,7 @@ export function SettingsView({
   role 
 }: SettingsViewProps) {
   // Store form states
-  const [storeName, setStoreName] = useState(storeSettings?.storeName || "Sri Laxmi Kirana & General Stores");
+  const [storeName, setStoreName] = useState(storeSettings?.storeName || "Uma Maheshwara Kiran & General Stores");
   const [address, setAddress] = useState(storeSettings?.address || "Old Town Market Junction, Vizag, AP");
   const [gst, setGst] = useState(storeSettings?.gstNumber || "37AAAAA1111A1Z0");
   const [nvidiaApiKey, setNvidiaApiKey] = useState(storeSettings?.nvidiaApiKey || "");
@@ -64,13 +62,12 @@ export function SettingsView({
         <p className="text-xs text-gray-500 font-sans">Manage corporate GST invoices, update B2B accounts, and review security levels</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 font-medium text-gray-500">
-        <div className="md:col-span-2 space-y-6">
+      <div className="max-w-2xl mx-auto space-y-6 font-medium text-gray-500">
           {/* Section 1: Store Properties Form (Only Owner can edit) */}
           <div className="bg-white p-5 border border-gray-150 rounded-2xl shadow-sm space-y-4">
             <h3 className="text-sm font-bold text-[#0F4C81] uppercase tracking-wider flex items-center gap-1 font-display border-b pb-2">
               <Store className="w-4.5 h-4.5 text-[#F5A623]" />
-              <span>Sri Laxmi Kirana settings</span>
+              <span>Uma Maheshwara Kiran & General Stores Settings</span>
             </h3>
 
             {!canEditStore && (
@@ -115,31 +112,7 @@ export function SettingsView({
                 />
               </div>
 
-              <div>
-                <label className="block text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1 font-mono">OpenRouter API Key</label>
-                <input
-                  type="password"
-                  disabled={!canEditStore}
-                  className="w-full px-3 py-2 rounded-xl border font-mono font-semibold text-slate-800 focus:ring-1 focus:ring-[#0F4C81] disabled:bg-gray-50 disabled:text-gray-400 font-sans"
-                  placeholder="sk-or-••••••••••••••••••••••••"
-                  value={openRouterApiKey}
-                  onChange={(e) => setOpenRouterApiKey(e.target.value)}
-                />
-                <p className="text-[10px] text-gray-400 mt-1 font-normal select-none">Enter your OpenRouter API Key to power the diagnostics engine. Leave blank to use system environments.</p>
-              </div>
 
-              <div>
-                <label className="block text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1 font-mono">NVIDIA NIM API Key (Legacy/Alternative)</label>
-                <input
-                  type="password"
-                  disabled={!canEditStore}
-                  className="w-full px-3 py-2 rounded-xl border font-mono font-semibold text-slate-800 focus:ring-1 focus:ring-[#0F4C81] disabled:bg-gray-50 disabled:text-gray-400 font-sans"
-                  placeholder="nvapi-••••••••••••••••••••••••"
-                  value={nvidiaApiKey}
-                  onChange={(e) => setNvidiaApiKey(e.target.value)}
-                />
-                <p className="text-[10px] text-gray-400 mt-1 font-normal select-none">Provides an alternate NVIDIA fallback key if preferred.</p>
-              </div>
 
               {canEditStore && (
                 <button
@@ -180,38 +153,6 @@ export function SettingsView({
               </div>
             </div>
           </div>
-        </div>
-
-        {/* Reference Log parameters sidebar */}
-        <div className="space-y-6">
-          <div className="bg-[#E8F0FE] p-5 border border-[#C2D7FA] text-blue-900 rounded-2xl space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-widest text-[#0F4C81] flex items-center gap-1 font-mono">
-              <Key className="w-4.5 h-4.5 text-[#F5A623]" />
-              <span>Sandbox Access Log</span>
-            </h4>
-            <p className="text-[11px] leading-relaxed font-sans text-gray-600">
-              Sri Laxmi Kirana operates with a single consolidated owner account. This merges all staff, manager, and administrator capabilities into one secure workspace.
-            </p>
-            <div className="divide-y divide-[#C2D7FA] font-sans text-[11px]">
-              <div className="py-2.5 flex justify-between">
-                <span>Owner Login:</span>
-                <b className="font-mono text-slate-900">owner@kiranstore.com</b>
-              </div>
-              <div className="py-2.5 flex justify-between">
-                <span>Bypass Password:</span>
-                <b className="font-mono text-emerald-800 font-extrabold">kiran123</b>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-[#FFFFFF] p-5 border border-gray-150 rounded-2xl flex items-center gap-3">
-            <Building className="w-8 h-8 text-[#0F4C81]" />
-            <div>
-              <span className="text-gray-400 font-mono text-[9px] block uppercase tracking-wide">AI Engine deployment</span>
-              <span className="text-xs text-slate-800 font-extrabold block mt-0.5">Google Cloud Run • Port 3000</span>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );

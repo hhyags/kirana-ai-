@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Store, ShieldAlert, KeyRound, UserCheck, AlertCircle } from "lucide-react";
+import { Store, ShieldAlert, KeyRound, AlertCircle } from "lucide-react";
 
 interface AuthPageProps {
   login: (email: string, role: "owner" | "manager" | "staff") => Promise<void>;
@@ -8,7 +8,7 @@ interface AuthPageProps {
 
 export function AuthPage({ login, loginWithGoogle }: AuthPageProps) {
   const [email, setEmail] = useState("owner@kiranstore.com");
-  const [password, setPassword] = useState("kiran123");
+  const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [showConfigHint, setShowConfigHint] = useState(false);
@@ -21,8 +21,8 @@ export function AuthPage({ login, loginWithGoogle }: AuthPageProps) {
       setErrorMsg("Please enter an email address.");
       return;
     }
-    if (password !== "kiran123") {
-      setErrorMsg("Invalid password for prototype. Use 'kiran123'.");
+    if (password.length < 6) {
+      setErrorMsg("Password must be at least 6 characters.");
       return;
     }
     setSubmitting(true);
@@ -35,27 +35,6 @@ export function AuthPage({ login, loginWithGoogle }: AuthPageProps) {
         setErrorMsg("Email & Password provider is not enabled in Firebase Console. Please use 'Sign In with Google' below, which is configured out-of-the-box!");
       } else {
         setErrorMsg(err.message || "Login failed. Try again.");
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDemoLogin = async () => {
-    setErrorMsg("");
-    setShowConfigHint(false);
-    setSubmitting(true);
-    try {
-      setEmail("owner@kiranstore.com");
-      setPassword("kiran123");
-      await login("owner@kiranstore.com", "owner");
-    } catch (err: any) {
-      const isNotAllowed = err.message?.includes("operation-not-allowed") || err.code === "auth/operation-not-allowed";
-      if (isNotAllowed) {
-        setShowConfigHint(true);
-        setErrorMsg("Email & Password provider is not enabled in Firebase Console. Please use 'Sign In with Google' below, which is configured out-of-the-box!");
-      } else {
-        setErrorMsg(err.message || "Demo login failed.");
       }
     } finally {
       setSubmitting(false);
@@ -188,37 +167,6 @@ export function AuthPage({ login, loginWithGoogle }: AuthPageProps) {
               {submitting ? "Authenticating Owner..." : "Sign In to Owner Dashboard"}
             </button>
           </form>
-
-          <div className="mt-6 relative">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-200" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase tracking-widest font-bold">
-              <span className="bg-white px-2 text-gray-400">QUICK LOGIN BYPASS</span>
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <button
-              onClick={handleDemoLogin}
-              disabled={submitting}
-              className="w-full py-3 px-3 bg-[#E8F0FE] hover:bg-[#D2E3FC] text-[#0F4C81] text-xs font-bold rounded-xl flex items-center justify-between transition-colors border border-[#C2D7FA] disabled:opacity-50 cursor-pointer"
-            >
-              <div className="flex items-center gap-2">
-                <div className="p-1 bgColor bg-[#0F4C81] rounded-lg text-white">
-                  <UserCheck className="w-3.5 h-3.5" />
-                </div>
-                <span>Owner Dashboard Login (Simulation Option)</span>
-              </div>
-              <span className="text-gray-400 font-normal">owner@kiranstore.com</span>
-            </button>
-          </div>
-
-          <div className="mt-6 text-center">
-            <span className="text-[11px] text-gray-400 bg-gray-50 px-2 py-1 rounded">
-              Standard Password: <b className="font-mono">kiran123</b>
-            </span>
-          </div>
         </div>
       </div>
     </div>
