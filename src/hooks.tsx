@@ -346,7 +346,8 @@ export function useNotifications(enabled: boolean = false) {
     }
 
     setLoading(true);
-    const q = query(collection(db, "notifications"), orderBy("timestamp", "desc"));
+    // Limit to newest 100 alerts to protect client memory
+    const q = query(collection(db, "notifications"), orderBy("timestamp", "desc"), limit(100));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const items: Notification[] = [];
       snapshot.forEach((doc) => {
@@ -421,20 +422,306 @@ export function useGemini(storeSettings?: StoreSettings | null) {
 
 // --- DB SEEDING FUNCTION ---
 export async function seedDatabaseIfEmpty() {
-  // Seeding completely disabled to keep the application as a new empty store with no fake data.
-  // We initialize basic settings if they don't exist
   try {
+    // 1. Setup default store settings if they don't exist
     const settingsRef = doc(db, "settings", "store_config");
     const settingsSnap = await getDoc(settingsRef);
-    if (!settingsSnap.exists()) {
+    if (!settingsSnap.exists() || settingsSnap.data()?.storeName === "Kirana AI") {
       await setDoc(settingsRef, {
-        storeName: "Kirana AI",
-        address: "Enter Address",
-        gstNumber: ""
+        storeName: "Uma Maheshwara Kirana & General Stores",
+        address: "Old Town Market Junction, Vizag, AP",
+        gstNumber: "37AAAAA1111A1Z0"
       });
     }
+
+    // 2. Check if products collection is already populated. If so, do not overwrite.
+    const productsSnap = await getDocs(query(collection(db, "products"), limit(1)));
+    if (!productsSnap.empty) {
+      return; 
+    }
+
+    console.log("Seeding fresh clean, controlled Indian Kirana Store demo data...");
+
+    // 3. Seed Suppliers
+    const suppliersData: Supplier[] = [
+      {
+        id: "s_itc",
+        supplierName: "ITC Regional Foods Distributor",
+        phone: "+91 9848011223",
+        whatsapp: "+91 9848011223",
+        address: "G-4, Industrial Area Phase II, Vizag, AP",
+        products: ["Aashirvaad Shudh Chakki Atta (5kg)"],
+        pendingAmount: 4200,
+        createdAt: new Date().toISOString()
+      },
+      {
+        id: "s_amul",
+        supplierName: "Amul Dairy Gujarat Co-operative",
+        phone: "+91 9123456789",
+        whatsapp: "+91 9123456789",
+        address: "Kandhari Cold Storage Yard, Vizag, AP",
+        products: ["Amul Butter (500g)"],
+        pendingAmount: 0,
+        createdAt: new Date().toISOString()
+      },
+      {
+        id: "s_hul",
+        supplierName: "Hindustan Unilever Wholesale",
+        phone: "+91 9225334455",
+        whatsapp: "+91 9225334455",
+        address: "Bulk Goods Terminal, Gajuwaka, AP",
+        products: ["Red Label Tea (1kg)", "Surf Excel Easy Wash (1kg)"],
+        pendingAmount: 18500,
+        createdAt: new Date().toISOString()
+      }
+    ];
+
+    for (const sup of suppliersData) {
+      await setDoc(doc(db, "suppliers", sup.id), sup);
+    }
+
+    // 4. Seed Products (Premium, realistic Indian Kirana retail assets)
+    const productsData: Product[] = [
+      {
+        id: "p_atta_5k",
+        productName: "Aashirvaad Shudh Chakki Atta (5kg)",
+        localName: "गेहूं का आटा (Wheat Flour)",
+        category: "Grocery",
+        sku: "GRO-ATTA-ASH-05",
+        barcode: "8901725181222",
+        unit: "packet",
+        purchasePrice: 210,
+        sellingPrice: 260,
+        currentStock: 15,
+        minStockLevel: 5,
+        expiryDate: "2026-09-15",
+        supplierId: "s_itc",
+        storageLocation: "Rack A-1",
+        status: "active",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      },
+      {
+        id: "p_amul_butter",
+        productName: "Amul Butter (500g)",
+        localName: "मक्खन (Butter)",
+        category: "Dairy",
+        sku: "DY-BUTR-AML-500",
+        barcode: "8901262010115",
+        unit: "piece",
+        purchasePrice: 245,
+        sellingPrice: 275,
+        currentStock: 3, // LOW STOCK - Will safely trigger exactly ONE notification!
+        minStockLevel: 6,
+        expiryDate: "2026-06-25",
+        supplierId: "s_amul",
+        storageLocation: "Refrigerator Section",
+        status: "active",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      },
+      {
+        id: "p_tata_salt",
+        productName: "Tata Salt (1kg)",
+        localName: "नमक (Salt)",
+        category: "Grocery",
+        sku: "GRO-SALT-TAT-01",
+        barcode: "8904043901014",
+        unit: "packet",
+        purchasePrice: 22,
+        sellingPrice: 28,
+        currentStock: 40,
+        minStockLevel: 10,
+        expiryDate: null,
+        supplierId: "s_hul", // Mapped to HUL for convenience
+        storageLocation: "Rack B-2",
+        status: "active",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      },
+      {
+        id: "p_maggi",
+        productName: "Maggi 2-Min Noodles (12-Pack)",
+        localName: "मैगी नूडल्स (Noodles)",
+        category: "Snacks",
+        sku: "SNK-NUDL-MAG-12",
+        barcode: "8901058813354",
+        unit: "packet",
+        purchasePrice: 140,
+        sellingPrice: 168,
+        currentStock: 12,
+        minStockLevel: 4,
+        expiryDate: "2026-06-18", // EXPIRY DANGER - Expiring in ~16 days. Will trigger exactly ONE expiry alert!
+        supplierId: "s_hul",
+        storageLocation: "Rack C-1",
+        status: "active",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      },
+      {
+        id: "p_redlabel",
+        productName: "Red Label Tea (1kg)",
+        localName: "चाय पत्ती (Tea Leaves)",
+        category: "Beverage",
+        sku: "BEV-TEAL-RED-01",
+        barcode: "8901138510814",
+        unit: "packet",
+        purchasePrice: 350,
+        sellingPrice: 420,
+        currentStock: 18,
+        minStockLevel: 5,
+        expiryDate: "2027-03-31",
+        supplierId: "s_hul",
+        storageLocation: "Rack B-1",
+        status: "active",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      },
+      {
+        id: "p_surf_excel",
+        productName: "Surf Excel Easy Wash (1kg)",
+        localName: "डिटर्जेंट पाउडर (Washing Powder)",
+        category: "FMCG",
+        sku: "FMCG-DETG-SE-01",
+        barcode: "8901030753029",
+        unit: "packet",
+        purchasePrice: 110,
+        sellingPrice: 140,
+        currentStock: 22,
+        minStockLevel: 8,
+        expiryDate: null,
+        supplierId: "s_hul",
+        storageLocation: "Rack E-3",
+        status: "active",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      },
+      {
+        id: "p_parleg",
+        productName: "Parle-G Biscuits (Pack of 24)",
+        localName: "बिस्कुट (Biscuits)",
+        category: "Snacks",
+        sku: "SNK-BISC-PLG-24",
+        barcode: "8901166110024",
+        unit: "packet",
+        purchasePrice: 95,
+        sellingPrice: 120,
+        currentStock: 35,
+        minStockLevel: 10,
+        expiryDate: "2026-11-30",
+        supplierId: "s_hul",
+        storageLocation: "Rack C-2",
+        status: "active",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      }
+    ];
+
+    for (const p of productsData) {
+      await setDoc(doc(db, "products", p.id), p);
+    }
+
+    // 5. Seed Transactions (Sales graph feed over recent days)
+    const transactionsData: Transaction[] = [
+      {
+        id: "tx_1",
+        type: "outward",
+        productId: "p_redlabel",
+        productName: "Red Label Tea (1kg)",
+        quantity: 2,
+        price: 420,
+        supplierId: null,
+        staffId: "sim_google_owner",
+        staffName: "Ramesh Kumar (Owner)",
+        timestamp: "2026-05-28T10:15:00.000Z",
+        notes: "Regular retail sale"
+      },
+      {
+        id: "tx_2",
+        type: "outward",
+        productId: "p_atta_5k",
+        productName: "Aashirvaad Shudh Chakki Atta (5kg)",
+        quantity: 3,
+        price: 260,
+        supplierId: null,
+        staffId: "sim_google_owner",
+        staffName: "Ramesh Kumar (Owner)",
+        timestamp: "2026-05-29T14:30:00.000Z",
+        notes: "Regular retail sale"
+      },
+      {
+        id: "tx_3",
+        type: "outward",
+        productId: "p_amul_butter",
+        productName: "Amul Butter (500g)",
+        quantity: 10,
+        price: 275,
+        supplierId: null,
+        staffId: "sim_google_owner",
+        staffName: "Ramesh Kumar (Owner)",
+        timestamp: "2026-05-30T17:45:00.000Z",
+        notes: "Hotel bulk order delivery"
+      },
+      {
+        id: "tx_4",
+        type: "outward",
+        productId: "p_maggi",
+        productName: "Maggi 2-Min Noodles (12-Pack)",
+        quantity: 5,
+        price: 168,
+        supplierId: null,
+        staffId: "sim_google_owner",
+        staffName: "Ramesh Kumar (Owner)",
+        timestamp: "2026-05-31T11:00:00.000Z",
+        notes: "Monthly grocery home delivery"
+      },
+      {
+        id: "tx_5",
+        type: "outward",
+        productId: "p_surf_excel",
+        productName: "Surf Excel Easy Wash (1kg)",
+        quantity: 4,
+        price: 140,
+        supplierId: null,
+        staffId: "sim_google_owner",
+        staffName: "Ramesh Kumar (Owner)",
+        timestamp: "2026-06-01T09:30:00.000Z",
+        notes: "Regular walk-in customer sale"
+      },
+      {
+        id: "tx_6",
+        type: "outward",
+        productId: "p_tata_salt",
+        productName: "Tata Salt (1kg)",
+        quantity: 15,
+        price: 28,
+        supplierId: null,
+        staffId: "sim_google_owner",
+        staffName: "Ramesh Kumar (Owner)",
+        timestamp: "2026-06-01T15:20:00.000Z",
+        notes: "Weekly neighborhood distribution"
+      }
+    ];
+
+    for (const tx of transactionsData) {
+      await setDoc(doc(db, "transactions", tx.id), tx);
+    }
+
+    // 6. Seed exactly one warm welcoming notification, letting low stock + expiry notifications trigger themselves completely safely according to the strict rate limits!
+    const welcomeNotifId = "welcome_notif";
+    await setDoc(doc(db, "notifications", welcomeNotifId), {
+      id: welcomeNotifId,
+      type: "system",
+      message: "Welcome to your newly restored Kirana Store. Clean demo data has been loaded successfully. Your active alerts are rigorously controlled (max 2 alerts per item, 3 hours gap).",
+      productId: null,
+      isRead: false,
+      timestamp: new Date().toISOString(),
+      severity: "info"
+    });
+
+    console.log("Demo data successfully seeded.");
   } catch (err) {
-    console.warn("Failed to set default settings on initialization:", err);
+    console.warn("Seeding process failed:", err);
   }
 }
 
@@ -443,13 +730,25 @@ export async function clearAllStoreData() {
   try {
     const collectionsToClear = ["products", "transactions", "suppliers", "notifications"];
     for (const collName of collectionsToClear) {
-      const snap = await getDocs(collection(db, collName));
-      if (!snap.empty) {
+      let done = false;
+      while (!done) {
+        // Fetch up to 450 documents at a time to stay under the 500-batch limit
+        const snap = await getDocs(query(collection(db, collName), limit(450)));
+        if (snap.empty) {
+          done = true;
+          break;
+        }
+        
         const batch = writeBatch(db);
         snap.forEach((d) => {
           batch.delete(doc(db, collName, d.id));
         });
         await batch.commit();
+        
+        // If we fetched fewer than 450, we are done with this collection
+        if (snap.size < 450) {
+          done = true;
+        }
       }
     }
     

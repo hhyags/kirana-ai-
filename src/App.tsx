@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { 
   useAuth, 
   useProducts, 
@@ -62,6 +62,7 @@ export default function App() {
   const { suppliers, loading: supsLoading } = useSuppliers(isAuthenticated && isOwnerOrManager);
   const { notifications, loading: notifsLoading } = useNotifications(isAuthenticated);
   const { runAnalysis } = useGemini(storeSettings);
+  const generatedAlertsCache = useRef<Record<string, number>>({});
 
   // Auto-seed and real-time settings configurations on loading
   useEffect(() => {
@@ -98,34 +99,47 @@ export default function App() {
     if (products.length > 0 && notifications.length >= 0) {
       const todayStr = "2026-06-01";
       const todayNum = new Date(todayStr).getTime();
-      const realTodayStr = new Date().toISOString().slice(0, 10);
       
       const scanExpiry = async () => {
-        // Find existing unread active low_stock or expiry alerts
-        const currentActiveAlertsCount = notifications.filter(
-          n => !n.isRead && (n.type === "expiry" || n.type === "low_stock")
-        ).length;
-        
-        // Give only one alert across the app (max 1 active alert)
-        if (currentActiveAlertsCount >= 1) return;
-
         for (const p of products) {
           if (!p.expiryDate) continue;
           const expNum = new Date(p.expiryDate).getTime();
           const diffDays = Math.ceil((expNum - todayNum) / (1000 * 60 * 60 * 24));
           
           if (diffDays >= 0 && diffDays <= 30) {
-            // Ensure no duplicate warnings are triggered (skip if unread exists, or if created today)
-            const alreadyCreated = notifications.some(n => 
-              n.productId === p.id && 
-              n.type === "expiry" &&
-              (!n.isRead || n.timestamp.startsWith(realTodayStr))
+            // Find ALL existing alerts (both read and unread) for this product
+            const productAlerts = notifications.filter(
+              n => n.productId === p.id && (n.type === "expiry" || n.type === "low_stock")
             );
 
-            if (!alreadyCreated) {
+            // Constraint 1: Maximum 2 alerts total for the same product
+            if (productAlerts.length >= 2) continue;
+
+            // Constraint 2: A minimum gap of 3 hours between alerts for the same product
+            let tooSoon = false;
+            if (productAlerts.length > 0) {
+              const newestAlert = productAlerts[0]; // notifications sorted by timestamp desc
+              const lastAlertTime = new Date(newestAlert.timestamp).getTime();
+              const gapMs = Date.now() - lastAlertTime;
+              const threeHoursMs = 3 * 60 * 60 * 1000;
+              if (gapMs < threeHoursMs) {
+                tooSoon = true;
+              }
+            }
+
+            // Also check session thread cache to avoid race condition double creations
+            const lastCacheTrigger = generatedAlertsCache.current[p.id] || 0;
+            if (Date.now() - lastCacheTrigger < 3 * 60 * 60 * 1000) {
+              tooSoon = true;
+            }
+
+            if (!tooSoon) {
               const severity = diffDays <= 7 ? "critical" : "warning";
               const message = `Expiry Alert: Perishable stock item ${p.productName} is expiring in ${diffDays} days (${p.expiryDate}). Organize clearance discounts.`;
               try {
+                // Record immediately to prevent async duplicate triggers
+                generatedAlertsCache.current[p.id] = Date.now();
+
                 await addDoc(collection(db, "notifications"), {
                   type: "expiry",
                   message,
@@ -134,7 +148,6 @@ export default function App() {
                   timestamp: new Date().toISOString(),
                   severity
                 });
-                break; // Break so we only ever spawn at most one alert in this scan iteration
               } catch (e) {
                 console.error("Proactive alert generation failed:", e);
               }
@@ -145,29 +158,6 @@ export default function App() {
       scanExpiry();
     }
   }, [products, notifications]);
-
-  // Auto-cleanup existing spammed unread notifications to keep database state clean
-  useEffect(() => {
-    if (isAuthenticated && notifications.length > 0) {
-      const cleanupSpam = async () => {
-        const unreads = notifications.filter(n => !n.isRead && (n.type === "expiry" || n.type === "low_stock"));
-        if (unreads.length > 1) {
-          // Keep only the newest unread notification overall, delete the rest to enforce max 1 rule
-          const newest = unreads[0]; // notifications is ordered by timestamp desc
-          for (const n of unreads) {
-            if (n.id !== newest.id) {
-              try {
-                await deleteDoc(doc(db, "notifications", n.id));
-              } catch (e) {
-                console.error("Cleanup of spammed notification failed:", e);
-              }
-            }
-          }
-        }
-      };
-      cleanupSpam();
-    }
-  }, [isAuthenticated, notifications.length]);
 
   // Operational Database Callbacks
   const handleAddProduct = async (prod: Omit<Product, "id" | "createdAt" | "updatedAt">) => {
@@ -233,29 +223,50 @@ export default function App() {
           updatedAt: new Date().toISOString()
         });
 
-        // 3. Side effect: create low stock warning alerts
-        const currentActiveAlertsCount = notifications.filter(
-          n => !n.isRead && (n.type === "expiry" || n.type === "low_stock")
-        ).length;
+        // 3. Side effect: create low stock warning alerts if it meets our 2 alerts and 3 hour gap rules
+        if (currentLevel <= pData.minStockLevel) {
+          const productAlerts = notifications.filter(
+            n => n.productId === tx.productId && (n.type === "expiry" || n.type === "low_stock")
+          );
 
-        const realTodayStr = new Date().toISOString().slice(0, 10);
-        const alreadyCreated = notifications.some(n => 
-          n.productId === tx.productId && 
-          n.type === "low_stock" && 
-          (!n.isRead || n.timestamp.startsWith(realTodayStr))
-        );
+          // Constraint 1: Limit of maximum 2 alerts for one product
+          const maxAlertsReached = productAlerts.length >= 2;
 
-        if (currentLevel <= pData.minStockLevel && !alreadyCreated && currentActiveAlertsCount < 1) {
-          const warningSeverity = currentLevel === 0 ? "critical" : "warning";
-          const messageStr = `Inventory Alert: Stock item ${pData.productName} is critically low (Quantity: ${currentLevel}, Min threshold: ${pData.minStockLevel}). Reorder soon.`;
-          await addDoc(collection(db, "notifications"), {
-            type: "low_stock",
-            message: messageStr,
-            productId: tx.productId,
-            isRead: false,
-            timestamp: new Date().toISOString(),
-            severity: warningSeverity
-          });
+          // Constraint 2: A minimum gap of 3 hours between alerts for the same product
+          let tooSoon = false;
+          if (productAlerts.length > 0) {
+            const newestAlert = productAlerts[0]; // notifications sorted by timestamp desc
+            const lastAlertTime = new Date(newestAlert.timestamp).getTime();
+            const gapMs = Date.now() - lastAlertTime;
+            const threeHoursMs = 3 * 60 * 60 * 1000;
+            if (gapMs < threeHoursMs) {
+              tooSoon = true;
+            }
+          }
+
+          // Check our local session cache too to protect against concurrent rapid transactions
+          const lastTriggerTime = generatedAlertsCache.current[tx.productId] || 0;
+          if (Date.now() - lastTriggerTime < 3 * 60 * 60 * 1000) {
+            tooSoon = true;
+          }
+
+          if (!maxAlertsReached && !tooSoon) {
+            const warningSeverity = currentLevel === 0 ? "critical" : "warning";
+            const messageStr = `Inventory Alert: Stock item ${pData.productName} is critically low (Quantity: ${currentLevel}, Min threshold: ${pData.minStockLevel}). Reorder soon.`;
+            try {
+              generatedAlertsCache.current[tx.productId] = Date.now();
+              await addDoc(collection(db, "notifications"), {
+                type: "low_stock",
+                message: messageStr,
+                productId: tx.productId,
+                isRead: false,
+                timestamp: new Date().toISOString(),
+                severity: warningSeverity
+              });
+            } catch (e) {
+              console.error("Low stock alert generation failed:", e);
+            }
+          }
         }
       }
 
@@ -307,6 +318,17 @@ export default function App() {
       setActiveTab("dashboard");
     } catch (err: any) {
       toast.error(`Failed to clear store data: ${err.message}`);
+    }
+  };
+
+  const handleSeedDemoData = async () => {
+    try {
+      // Force seeding even if settings state exists by utilizing our empty check internally
+      await seedDatabaseIfEmpty();
+      toast.success("Indian Kirana demo data seeded successfully!");
+      setActiveTab("dashboard");
+    } catch (err: any) {
+      toast.error(`Failed to seed demo data: ${err.message}`);
     }
   };
 
@@ -644,6 +666,7 @@ export default function App() {
               storeSettings={storeSettings} 
               onUpdateStoreSettings={handleUpdateStoreSettings}
               onClearAllData={handleClearAllData}
+              onSeedDemoData={handleSeedDemoData}
               role={profile.role}
             />
           )}

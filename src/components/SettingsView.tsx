@@ -16,6 +16,7 @@ interface SettingsViewProps {
   storeSettings: StoreSettings | null;
   onUpdateStoreSettings: (settings: StoreSettings) => Promise<void>;
   onClearAllData?: () => Promise<void>;
+  onSeedDemoData?: () => Promise<void>;
   role: "owner" | "manager" | "staff";
 }
 
@@ -24,6 +25,7 @@ export function SettingsView({
   storeSettings, 
   onUpdateStoreSettings,
   onClearAllData,
+  onSeedDemoData,
   role 
 }: SettingsViewProps) {
   // Store form states
@@ -31,6 +33,7 @@ export function SettingsView({
   const [address, setAddress] = useState(storeSettings?.address || "Old Town Market Junction, Vizag, AP");
   const [gst, setGst] = useState(storeSettings?.gstNumber || "37AAAAA1111A1Z0");
   const [saving, setSaving] = useState(false);
+  const [seeding, setSeeding] = useState(false);
 
   const canEditStore = role === "owner";
 
@@ -152,6 +155,34 @@ export function SettingsView({
               </div>
             </div>
           </div>
+
+          {/* Section 2.5: Seed Demo Data */}
+          {canEditStore && onSeedDemoData && (
+            <div className="bg-amber-50 p-5 border border-amber-250 rounded-2xl shadow-sm space-y-4">
+              <h3 className="text-sm font-bold text-amber-800 uppercase tracking-wider flex items-center gap-1.5 font-display border-b border-amber-200 pb-2">
+                <Store className="w-4.5 h-4.5 text-amber-600" />
+                <span>Initialize Curated Kirana Demo Data</span>
+              </h3>
+              <p className="text-xs text-amber-700 font-semibold leading-relaxed">
+                Want to test the app with realistic data? Instantly seed the empty database with high-quality Indian Kirana products (like Aashirvaad Atta, Tata Salt, Amul Butter, Red Label Tea) and recent sales transactions to fill your dashboards, reports, and charts in real-time under clean rate-limited alerts.
+              </p>
+              <button
+                type="button"
+                disabled={seeding}
+                onClick={async () => {
+                  setSeeding(true);
+                  try {
+                    await onSeedDemoData();
+                  } finally {
+                    setSeeding(false);
+                  }
+                }}
+                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:bg-amber-300 text-white font-bold rounded-xl shadow-sm transition-colors uppercase tracking-wider text-[10px]"
+              >
+                {seeding ? "Seeding database..." : "Seed Clean Indian Kirana Demo Data"}
+              </button>
+            </div>
+          )}
 
           {/* Section 3: Danger Zone - Reset Database */}
           {canEditStore && onClearAllData && (
