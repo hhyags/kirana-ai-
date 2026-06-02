@@ -1,5 +1,5 @@
 /**
- * Shared Type Definitions for Kiran Store AI
+ * Shared Type Definitions for Kirana Store AI
  */
 
 export interface UserProfile {

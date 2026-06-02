@@ -6,7 +6,8 @@ import {
   CreditCard, 
   Check, 
   UserCheck, 
-  Lock 
+  Lock,
+  Trash2
 } from "lucide-react";
 import { UserProfile, StoreSettings } from "../types";
 
@@ -14,6 +15,7 @@ interface SettingsViewProps {
   profile: UserProfile | null;
   storeSettings: StoreSettings | null;
   onUpdateStoreSettings: (settings: StoreSettings) => Promise<void>;
+  onClearAllData?: () => Promise<void>;
   role: "owner" | "manager" | "staff";
 }
 
@@ -21,10 +23,11 @@ export function SettingsView({
   profile, 
   storeSettings, 
   onUpdateStoreSettings,
+  onClearAllData,
   role 
 }: SettingsViewProps) {
   // Store form states
-  const [storeName, setStoreName] = useState(storeSettings?.storeName || "Uma Maheshwara Kiran & General Stores");
+  const [storeName, setStoreName] = useState(storeSettings?.storeName || "Uma Maheshwara Kirana & General Stores");
   const [address, setAddress] = useState(storeSettings?.address || "Old Town Market Junction, Vizag, AP");
   const [gst, setGst] = useState(storeSettings?.gstNumber || "37AAAAA1111A1Z0");
   const [saving, setSaving] = useState(false);
@@ -63,7 +66,7 @@ export function SettingsView({
           <div className="bg-white p-5 border border-gray-150 rounded-2xl shadow-sm space-y-4">
             <h3 className="text-sm font-bold text-[#0F4C81] uppercase tracking-wider flex items-center gap-1 font-display border-b pb-2">
               <Store className="w-4.5 h-4.5 text-[#F5A623]" />
-              <span>Uma Maheshwara Kiran & General Stores Settings</span>
+              <span>Uma Maheshwara Kirana & General Stores Settings</span>
             </h3>
 
             {!canEditStore && (
@@ -141,7 +144,7 @@ export function SettingsView({
               </div>
               <div className="p-3 bg-gray-50 rounded-xl">
                 <span className="text-gray-400 block text-[9px] uppercase tracking-wide mb-0.5">Corporate email id</span>
-                <span className="font-mono text-gray-700">{profile?.email || "staff@kiranstore.com"}</span>
+                <span className="font-mono text-gray-700">{profile?.email || "staff@kiranastore.com"}</span>
               </div>
               <div className="p-3 bg-gray-50 rounded-xl">
                 <span className="text-gray-400 block text-[9px] uppercase tracking-wide mb-0.5">Primary telecom contact</span>
@@ -149,6 +152,30 @@ export function SettingsView({
               </div>
             </div>
           </div>
+
+          {/* Section 3: Danger Zone - Reset Database */}
+          {canEditStore && onClearAllData && (
+            <div className="bg-red-50 p-5 border border-red-200 rounded-2xl shadow-sm space-y-4">
+              <h3 className="text-sm font-bold text-red-700 uppercase tracking-wider flex items-center gap-1.5 font-display border-b border-red-150 pb-2">
+                <Trash2 className="w-4.5 h-4.5 text-red-600" />
+                <span>Store Database Danger Zone</span>
+              </h3>
+              <p className="text-xs text-red-650 font-semibold leading-relaxed">
+                Wipe all products, sales transactions, supplier bills, and custom notifications. This action is irreversible and leaves the store completely empty.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm("WARNING: Are you absolutely sure you want to clear ALL products, transactions, suppliers, and alert notifications? This will delete all mock/initialized data from your store and cannot be undone.")) {
+                    onClearAllData();
+                  }
+                }}
+                className="px-4 py-2 bg-red-650 hover:bg-red-700 text-white font-bold rounded-xl shadow-sm transition-colors uppercase tracking-wider text-[10px]"
+              >
+                Reset Database & Wipe Store Clean
+              </button>
+            </div>
+          )}
       </div>
     </div>
   );

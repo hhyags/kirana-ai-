@@ -1,7 +1,7 @@
 import express from "express";
 import path from "path";
 import dotenv from "dotenv";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, Type } from "@google/genai";
 
 dotenv.config();
 
@@ -61,11 +61,27 @@ function extractJson(rawText: string) {
     text = text.substring(firstBrace, lastBrace + 1);
   }
   
-  return JSON.parse(text);
+  // Clean up potential bad control characters (e.g. unescaped raw newlines in strings)
+  try {
+    return JSON.parse(text);
+  } catch (err: any) {
+    try {
+      // Replace raw newlines trailing after string keys / inside quotes
+      const cleaned = text
+        .replace(/:\s*"([^"]*)"/g, (match, p1) => {
+          const escapedContent = p1.replace(/\r?\n/g, '\\n');
+          return `: "${escapedContent}"`;
+        })
+        .replace(/,\s*([\]}])/g, '$1'); // Also clean trailing commas
+      return JSON.parse(cleaned);
+    } catch {
+      throw err;
+    }
+  }
 }
 
 // Direct call to Gemini API using GoogleGenAI
-async function callGemini(prompt: string): Promise<any> {
+async function callGemini(prompt: string, schema?: any): Promise<any> {
   const ai = getAiClient();
 
   // Set up model generation config as defined in the gemini-api skill
@@ -74,6 +90,7 @@ async function callGemini(prompt: string): Promise<any> {
     contents: prompt,
     config: {
       responseMimeType: "application/json",
+      responseSchema: schema,
       temperature: 0.1,  // Low temperature secures strict compliance with JSON schema format
     }
   });
@@ -81,18 +98,98 @@ async function callGemini(prompt: string): Promise<any> {
   const rawText = response.text || "";
   try {
     return extractJson(rawText);
-  } catch (err) {
-    console.error("Gemini raw text extraction failed. Raw text output was:", rawText);
-    throw new Error("Unable to parse structured JSON report from Gemini API. Please try again.");
+  } catch (err: any) {
+    console.error("Gemini raw text extraction failed. Parse error:", err.message, "Raw text output was:", rawText);
+    throw new Error(`Unable to parse structured JSON report from Gemini API: ${err.message}. Please try again.`);
   }
 }
+
+// Schemas for structured Gemini response
+const forecastSchema = {
+  type: Type.OBJECT,
+  properties: {
+    forecasts: {
+      type: Type.ARRAY,
+      description: "List of top endangered product demand forecasts",
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          productName: { type: Type.STRING },
+          currentStock: { type: Type.INTEGER },
+          daysUntilStockOut: { type: Type.INTEGER },
+          reorderQty: { type: Type.INTEGER },
+          urgency: { type: Type.STRING },
+          reason: { type: Type.STRING }
+        },
+        required: ["productName", "currentStock", "daysUntilStockOut", "reorderQty", "urgency", "reason"]
+      }
+    }
+  },
+  required: ["forecasts"]
+};
+
+const expirySchema = {
+  type: Type.OBJECT,
+  properties: {
+    expiryRisks: {
+      type: Type.ARRAY,
+      description: "List of products that will expire soon",
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          productName: { type: Type.STRING },
+          expiryDate: { type: Type.STRING },
+          daysLeft: { type: Type.INTEGER },
+          currentStock: { type: Type.INTEGER },
+          recommendedAction: { type: Type.STRING },
+          suggestedDiscount: { type: Type.STRING },
+          priority: { type: Type.STRING }
+        },
+        required: ["productName", "expiryDate", "daysLeft", "currentStock", "recommendedAction", "suggestedDiscount", "priority"]
+      }
+    }
+  },
+  required: ["expiryRisks"]
+};
+
+const slowStockSchema = {
+  type: Type.OBJECT,
+  properties: {
+    slowStock: {
+      type: Type.ARRAY,
+      description: "List of slow moving or dead stock items",
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          productName: { type: Type.STRING },
+          label: { type: Type.STRING },
+          salesLast30Days: { type: Type.INTEGER },
+          currentStock: { type: Type.INTEGER },
+          capitalLocked: { type: Type.NUMBER },
+          suggestedAction: { type: Type.STRING }
+        },
+        required: ["productName", "label", "salesLast30Days", "currentStock", "capitalLocked", "suggestedAction"]
+      }
+    }
+  },
+  required: ["slowStock"]
+};
+
+const healthSchema = {
+  type: Type.OBJECT,
+  properties: {
+    summary: { type: Type.STRING, description: "Structured narrative summarizing overall kirana store health" },
+    prioritizedAction: { type: Type.STRING, description: "A highly actionable recommendation for the merchant within 15 words" }
+  },
+  required: ["summary", "prioritizedAction"]
+};
 
 // Server-Side Gemini Endpoints
 app.post("/api/insights/forecast", async (req, res) => {
   try {
     const { products, transactions, todayDate } = req.body;
 
-    const prompt = `You are a retail inventory AI for an Indian Kiran store called "Uma Maheshwara Kiran & General Stores".
+    const prompt = `You are a retail inventory AI for an Indian Kirana store called "Uma Maheshwara Kirana & General Stores".
 
 Here is the current stock data:
 ${JSON.stringify(products, null, 2)}
@@ -110,10 +207,9 @@ Task: Analyze sales velocity for each product. Identify the top 10 products most
 5. Urgency level: HIGH / MEDIUM / LOW
 6. Reason for prognosis (specifically mention if sales velocity is high or if stock is below minimum level)
 
-Respond ONLY with a valid minified JSON object containing a "forecasts" key, matching the following format exactly (do not output any surrounding prose, chat commentary or explanation):
-{"forecasts": [{"productName": "Product Name", "currentStock": 10, "daysUntilStockOut": 3, "reorderQty": 50, "urgency": "HIGH", "reason": "Reason details..."}]}`;
+Respond in the exact JSON format specified in the schema.`;
 
-    const result = await callGemini(prompt);
+    const result = await callGemini(prompt, forecastSchema);
     res.json(result);
   } catch (error) {
     console.error("Gemini Forecast Error:", error);
@@ -125,7 +221,7 @@ app.post("/api/insights/expiry", async (req, res) => {
   try {
     const { products, todayDate } = req.body;
 
-    const prompt = `You are a retail inventory AI for an Indian Kiran store.
+    const prompt = `You are a retail inventory AI for an Indian Kirana store.
 
 Here are products with expiry dates:
 ${JSON.stringify(products, null, 2)}
@@ -137,10 +233,9 @@ Task: For each expiring product, recommend the best action to minimize loss. Con
 - Products expiring in 7-30 days: discounting or return to supplier
 - Products expiring in 30-60 days: monitor closely
 
-Respond ONLY in valid minified JSON matching this format exactly (no pre/post ambient text):
-{"expiryRisks": [{"productName": "Product Name", "expiryDate": "YYYY-MM-DD", "daysLeft": 5, "currentStock": 15, "recommendedAction": "Action...", "suggestedDiscount": "20%", "priority": "URGENT"}]}`;
+Respond in the exact JSON format specified in the schema.`;
 
-    const result = await callGemini(prompt);
+    const result = await callGemini(prompt, expirySchema);
     res.json(result);
   } catch (error) {
     console.error("Gemini Expiry Error:", error);
@@ -152,7 +247,7 @@ app.post("/api/insights/slow-stock", async (req, res) => {
   try {
     const { products, sales30Days } = req.body;
 
-    const prompt = `You are a retail inventory AI for an Indian Kiran store.
+    const prompt = `You are a retail inventory AI for an Indian Kirana store.
 
 Here is the current stock data and their total sold sales in the last 30 days:
 Products: ${JSON.stringify(products, null, 2)}
@@ -163,10 +258,9 @@ Task: Identify slow-moving products (sold < 20% of current stock in 30 days) and
 2. Estimated capital locked (currentStock × purchasePrice)
 3. Suggested action (discount, bundle offer, return to supplier, discontinue)
 
-Respond ONLY in valid minified JSON matching this format exactly (no surrounding formatting dialogue):
-{"slowStock": [{"productName": "Product Name", "label": "DEAD", "salesLast30Days": 0, "currentStock": 20, "capitalLocked": 500, "suggestedAction": "Suggested action details..."}]}`;
+Respond in the exact JSON format specified in the schema.`;
 
-    const result = await callGemini(prompt);
+    const result = await callGemini(prompt, slowStockSchema);
     res.json(result);
   } catch (error) {
     console.error("Gemini Slow Stock Error:", error);
@@ -178,7 +272,7 @@ app.post("/api/insights/health-summary", async (req, res) => {
   try {
     const { summaryData } = req.body;
 
-    const prompt = `You are a business analyst AI for an Indian Kiran retail store.
+    const prompt = `You are a business analyst AI for an Indian Kirana retail store.
 
 Store data summary:
 - Total products: ${summaryData.totalProducts}
@@ -191,12 +285,11 @@ Store data summary:
 - Slow/dead stock items: ${summaryData.slowDeadCount}
 - Total capital in slow stock: ₹${summaryData.slowCapital}
 
-Task: Write a brief business health report (5-7 sentences) in simple, engaging English suitable for a small Indian Kiran store owner. Highlight the most important action they should take this week. Be specific, practical, and encouraging. End with one prioritized action item.
+Task: Write a brief business health report (5-7 sentences) in simple, engaging English suitable for a small Indian Kirana store owner. Highlight the most important action they should take this week. Be specific, practical, and encouraging. End with one prioritized action item.
 
-Respond ONLY in valid minified JSON matching this format exactly (do not provide markdown text around it):
-{"summary": "Friendly summary paragraph here.", "prioritizedAction": "One prioritized actionable item of 15 words or less."}`;
+Respond in the exact JSON format specified in the schema.`;
 
-    const result = await callGemini(prompt);
+    const result = await callGemini(prompt, healthSchema);
     res.json(result);
   } catch (error) {
     console.error("Gemini Health Error:", error);
@@ -222,7 +315,7 @@ async function setupServer() {
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Kiran Store AI Server is running on port ${PORT}`);
+    console.log(`Kirana Store AI Server is running on port ${PORT}`);
   });
 }
 

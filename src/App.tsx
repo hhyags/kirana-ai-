@@ -6,7 +6,8 @@ import {
   useSuppliers, 
   useNotifications, 
   useGemini, 
-  seedDatabaseIfEmpty 
+  seedDatabaseIfEmpty,
+  clearAllStoreData
 } from "./hooks";
 import { AuthPage } from "./components/AuthPage";
 import { DashboardView } from "./components/DashboardView";
@@ -99,7 +100,18 @@ export default function App() {
       const todayNum = new Date(todayStr).getTime();
       
       const scanExpiry = async () => {
+        // Find existing unread active low_stock or expiry alerts
+        const currentActiveAlertsCount = notifications.filter(
+          n => !n.isRead && (n.type === "expiry" || n.type === "low_stock")
+        ).length;
+        
+        if (currentActiveAlertsCount >= 2) return;
+
+        let createdCount = 0;
         for (const p of products) {
+          if (currentActiveAlertsCount + createdCount >= 2) {
+            break;
+          }
           if (!p.expiryDate) continue;
           const expNum = new Date(p.expiryDate).getTime();
           const diffDays = Math.ceil((expNum - todayNum) / (1000 * 60 * 60 * 24));
@@ -124,6 +136,7 @@ export default function App() {
                   timestamp: new Date().toISOString(),
                   severity
                 });
+                createdCount++;
               } catch (e) {
                 console.error("Proactive alert generation failed:", e);
               }
@@ -200,7 +213,11 @@ export default function App() {
         });
 
         // 3. Side effect: create low stock warning alerts
-        if (currentLevel <= pData.minStockLevel) {
+        const currentActiveAlertsCount = notifications.filter(
+          n => !n.isRead && (n.type === "expiry" || n.type === "low_stock")
+        ).length;
+
+        if (currentLevel <= pData.minStockLevel && currentActiveAlertsCount < 2) {
           const warningSeverity = currentLevel === 0 ? "critical" : "warning";
           const messageStr = `Inventory Alert: Stock item ${pData.productName} is critically low (Quantity: ${currentLevel}, Min threshold: ${pData.minStockLevel}). Reorder soon.`;
           await addDoc(collection(db, "notifications"), {
@@ -252,6 +269,16 @@ export default function App() {
       toast.success("Store config parameters saved.");
     } catch (err: any) {
       toast.error(`Settings update error: ${err.message}`);
+    }
+  };
+
+  const handleClearAllData = async () => {
+    try {
+      await clearAllStoreData();
+      toast.success("All store and mock data has been wiped successfully!");
+      setActiveTab("dashboard");
+    } catch (err: any) {
+      toast.error(`Failed to clear store data: ${err.message}`);
     }
   };
 
@@ -344,7 +371,7 @@ export default function App() {
               <Store className="w-5 h-5 text-white" />
             </div>
             <div>
-              <h1 className="text-sm font-extrabold tracking-tight font-display text-white">Kiran Store AI</h1>
+              <h1 className="text-sm font-extrabold tracking-tight font-display text-white">Kirana Store AI</h1>
               <span className="text-[9px] uppercase tracking-widest text-[#F5A623] font-bold block leading-none mt-0.5">India B2B Retail</span>
             </div>
           </div>
@@ -426,7 +453,7 @@ export default function App() {
                 <div>
                   <span className="text-[9px] font-extrabold text-[#0F4C81] block uppercase tracking-widest font-mono">India B2B Retail</span>
                   <h1 className="text-sm font-bold text-[#0F4C81] font-display">
-                    {storeSettings?.storeName || "Uma Maheshwara Kiran & General Stores"}
+                    {storeSettings?.storeName || "Uma Maheshwara Kirana & General Stores"}
                   </h1>
                 </div>
               </div>
@@ -510,7 +537,7 @@ export default function App() {
               </div>
 
               <div className="p-3 bg-gray-50 rounded-xl font-mono text-[9px] text-gray-400 text-center leading-relaxed">
-                Uma Maheshwara Kiran & General Stores (v1.0.0)<br />Secured sandbox.
+                Uma Maheshwara Kirana & General Stores (v1.0.0)<br />Secured sandbox.
               </div>
             </div>
             <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
@@ -588,6 +615,7 @@ export default function App() {
               profile={profile} 
               storeSettings={storeSettings} 
               onUpdateStoreSettings={handleUpdateStoreSettings}
+              onClearAllData={handleClearAllData}
               role={profile.role}
             />
           )}

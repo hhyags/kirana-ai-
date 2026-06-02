@@ -159,7 +159,7 @@ export function DashboardView({ products, transactions, onTriggerQuickRestock, r
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 font-display">
-            Uma Maheshwara Kiran & General Stores Dashboard
+            Uma Maheshwara Kirana & General Stores Dashboard
           </h1>
           <p className="text-xs text-gray-500">
             Real-time operations monitor • Today is <span className="font-mono font-bold text-gray-700">1st Jun 2026</span>

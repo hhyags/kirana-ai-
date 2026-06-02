@@ -7,7 +7,7 @@ interface AuthPageProps {
 }
 
 export function AuthPage({ login, loginWithGoogle }: AuthPageProps) {
-  const [email, setEmail] = useState("owner@kiranstore.com");
+  const [email, setEmail] = useState("owner@kiranastore.com");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -61,7 +61,7 @@ export function AuthPage({ login, loginWithGoogle }: AuthPageProps) {
           <Store className="w-8 h-8 text-[#F5A623]" />
         </div>
         <h2 className="text-3xl font-extrabold text-[#0F4C81] tracking-tight font-display">
-          Kiran Store AI
+          Kirana Store AI
         </h2>
         <p className="mt-2 text-sm text-gray-600 px-4">
           Supercharge your Indian retail business with AI-powered stock intelligence
@@ -138,7 +138,7 @@ export function AuthPage({ login, loginWithGoogle }: AuthPageProps) {
                 type="email"
                 required
                 className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F4C81] transition-transform duration-100"
-                placeholder="owner@kiranstore.com"
+                placeholder="owner@kiranastore.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />

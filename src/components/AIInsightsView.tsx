@@ -227,9 +227,19 @@ export function AIInsightsView({ products, transactions, onCallGemini }: AIInsig
         </div>
         <div className="flex items-center gap-1 bg-[#0F4C81]/10 text-[#0F4C81] border border-[#0F4C81]/20 px-3 py-1 rounded-xl text-xs font-semibold">
           <ShieldCheck className="w-4 h-4 shrink-0 text-[#2A9D8F]" />
-          <span>Gemini OpenRouter Secured Proxy</span>
+          <span>Gemini Secured Proxy</span>
         </div>
       </div>
+
+      {products.length === 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center space-y-3 shadow-sm">
+          <AlertTriangle className="w-8 h-8 text-amber-600 mx-auto" />
+          <h2 className="text-sm font-bold text-amber-900 font-display uppercase tracking-wider">No Inventory Data Detected</h2>
+          <p className="text-xs text-amber-700 font-medium max-w-xl mx-auto leading-relaxed">
+            Your store database is currently empty with zero products! To use the AI Intelligent Assistant, please go to the other tabs to add products or record transactions first. Once products exist, Google Gemini AI will analyze your sales velocity, expiry, and capital efficiency automatically.
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Card 1: Demand Forecast */}
@@ -246,8 +256,8 @@ export function AIInsightsView({ products, transactions, onCallGemini }: AIInsig
             </div>
             <button
               onClick={triggerForecastAnalysis}
-              disabled={loadingCard.forecast}
-              className="px-3 py-1.5 bg-[#0F4C81] hover:bg-[#1A6DB5] text-white text-xs font-bold rounded-lg shadow-sm disabled:bg-gray-300 flex items-center gap-1.5 transition-colors uppercase tracking-wider"
+              disabled={loadingCard.forecast || products.length === 0}
+              className="px-3 py-1.5 bg-[#0F4C81] hover:bg-[#1A6DB5] text-white text-xs font-bold rounded-lg shadow-sm disabled:bg-gray-200 disabled:text-gray-400 flex items-center gap-1.5 transition-colors uppercase tracking-wider disabled:cursor-not-allowed"
             >
               {loadingCard.forecast ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
               <span>{loadingCard.forecast ? "Analyzing..." : "Analyze"}</span>
@@ -310,8 +320,8 @@ export function AIInsightsView({ products, transactions, onCallGemini }: AIInsig
             </div>
             <button
               onClick={triggerExpiryAnalysis}
-              disabled={loadingCard.expiry}
-              className="px-3 py-1.5 bg-[#0F4C81] hover:bg-[#1A6DB5] text-white text-xs font-bold rounded-lg shadow-sm disabled:bg-gray-300 flex items-center gap-1.5 transition-colors uppercase tracking-wider"
+              disabled={loadingCard.expiry || products.length === 0}
+              className="px-3 py-1.5 bg-[#0F4C81] hover:bg-[#1A6DB5] text-white text-xs font-bold rounded-lg shadow-sm disabled:bg-gray-200 disabled:text-gray-400 flex items-center gap-1.5 transition-colors uppercase tracking-wider disabled:cursor-not-allowed"
             >
               {loadingCard.expiry ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
               <span>{loadingCard.expiry ? "Analyzing..." : "Analyze"}</span>
@@ -374,8 +384,8 @@ export function AIInsightsView({ products, transactions, onCallGemini }: AIInsig
             </div>
             <button
               onClick={triggerSlowStockAnalysis}
-              disabled={loadingCard.slow}
-              className="px-3 py-1.5 bg-[#0F4C81] hover:bg-[#1A6DB5] text-white text-xs font-bold rounded-lg shadow-sm disabled:bg-gray-300 flex items-center gap-1.5 transition-colors uppercase tracking-wider"
+              disabled={loadingCard.slow || products.length === 0}
+              className="px-3 py-1.5 bg-[#0F4C81] hover:bg-[#1A6DB5] text-white text-xs font-bold rounded-lg shadow-sm disabled:bg-gray-200 disabled:text-gray-400 flex items-center gap-1.5 transition-colors uppercase tracking-wider disabled:cursor-not-allowed"
             >
               {loadingCard.slow ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
               <span>{loadingCard.slow ? "Analyzing..." : "Analyze"}</span>
@@ -438,8 +448,8 @@ export function AIInsightsView({ products, transactions, onCallGemini }: AIInsig
             </div>
             <button
               onClick={triggerHealthAnalysis}
-              disabled={loadingCard.health}
-              className="px-3 py-1.5 bg-[#0F4C81] hover:bg-[#1A6DB5] text-white text-xs font-bold rounded-lg shadow-sm disabled:bg-gray-300 flex items-center gap-1.5 transition-colors uppercase tracking-wider"
+              disabled={loadingCard.health || products.length === 0}
+              className="px-3 py-1.5 bg-[#0F4C81] hover:bg-[#1A6DB5] text-white text-xs font-bold rounded-lg shadow-sm disabled:bg-gray-200 disabled:text-gray-400 flex items-center gap-1.5 transition-colors uppercase tracking-wider disabled:cursor-not-allowed"
             >
               {loadingCard.health ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
               <span>{loadingCard.health ? "Analyzing..." : "Analyze"}</span>
