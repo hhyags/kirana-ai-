@@ -389,7 +389,10 @@ export function useGemini(storeSettings?: StoreSettings | null) {
           if (text.includes("GEMINI_API_KEY") || response.status === 500) {
             throw new Error("GEMINI_API_KEY is missing. Please add your GEMINI_API_KEY in the Environment Variables section in the AI Studio Settings menu (click top-left gear icon).");
           }
-          throw new Error(`Server returned error status ${response.status}. Please check your environment variables.`);
+          if (response.status === 404) {
+            throw new Error("The AI Server is currently starting up or restarting (Status 404). Please wait 5-10 seconds and try again, or click 'Open in a new tab' at the top-right to run in a standalone browser window.");
+          }
+          throw new Error(`Server returned error status ${response.status}. The server might still be booting up or restarting. Please wait a moment and try again.`);
         }
       }
 
